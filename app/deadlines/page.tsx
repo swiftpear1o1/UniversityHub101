@@ -1,27 +1,18 @@
-"use client";
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Sidebar } from "@/components/Sidebar";
-import { universities } from "@/lib/universities";
+import { shortlistAssessment } from "@/lib/shortlistAssessment";
+import { VERIFIED_REQUIREMENTS } from "@/lib/verifiedRequirements";
 
-const APP_KEY="universityhub-applications";
-type Application={universityId:string;status:string};
-function deadlineValue(value:string) { if (!value) return Number.POSITIVE_INFINITY; const parsed = Date.parse(value); return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed; }
-function daysUntil(value:string){ const t=deadlineValue(value); if(!Number.isFinite(t)) return null; return Math.ceil((t-Date.now())/86400000); }
-function urgency(value:string){ const d=daysUntil(value); if(d===null) return "pending"; if(d<0) return "past"; if(d<=14) return "urgent"; if(d<=30) return "soon"; return "normal"; }
-function loadApplications():Application[]{if(typeof window==="undefined")return [];try{const parsed=JSON.parse(localStorage.getItem(APP_KEY)||"[]");return Array.isArray(parsed)?parsed:[];}catch{return []}}
-
-export default function DeadlinesPage(){
- const [filter,setFilter]=useState("All");
- const [applications,setApplications]=useState<Application[]>([]);
- useEffect(()=>{setApplications(loadApplications());},[]);
- const statusByUniversity=useMemo(()=>new Map(applications.map(a=>[a.universityId,a.status])),[applications]);
- const rows=useMemo(()=>[...universities].sort((a,b)=>deadlineValue(a.deadline)-deadlineValue(b.deadline)),[]);
- const tracked=rows.filter(u=>u.deadline), pending=rows.filter(u=>!u.deadline), urgent=tracked.filter(u=>{const d=daysUntil(u.deadline);return d!==null&&d>=0&&d<=14});
- const visible=rows.filter(u=>filter==="All" || urgency(u.deadline)===filter);
- return <div className="min-h-screen bg-slate-50"><Sidebar/><main className="ml-64 min-h-screen"><header className="border-b bg-white px-8 py-6"><p className="text-sm font-medium text-blue-600">Admissions 2027</p><h1 className="mt-1 text-2xl font-semibold">Deadlines</h1><p className="mt-1 text-sm text-slate-500">All tracked application dates in one place, with live urgency indicators.</p></header><div className="space-y-5 p-8">
- <div className="grid gap-4 md:grid-cols-4"><div className="rounded-2xl border bg-white p-5"><p className="text-xs uppercase tracking-wide text-slate-400">Tracked</p><p className="mt-2 text-3xl font-semibold">{tracked.length}</p></div><div className="rounded-2xl border bg-white p-5"><p className="text-xs uppercase tracking-wide text-slate-400">Within 14 days</p><p className="mt-2 text-3xl font-semibold text-red-600">{urgent.length}</p></div><div className="rounded-2xl border bg-white p-5"><p className="text-xs uppercase tracking-wide text-slate-400">Date pending</p><p className="mt-2 text-3xl font-semibold">{pending.length}</p></div><div className="rounded-2xl border bg-white p-5"><p className="text-xs uppercase tracking-wide text-slate-400">Applications tracked</p><p className="mt-2 text-3xl font-semibold">{applications.length}</p></div></div>
- <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex flex-wrap items-center gap-2"><span className="mr-2 text-sm font-medium text-slate-600">Show:</span>{[["All","All"],["Urgent","urgent"],["Soon","soon"],["Normal","normal"],["Past","past"],["Pending","pending"]].map(([label,value])=><button key={value} onClick={()=>setFilter(value)} className={`rounded-lg border px-3 py-2 text-xs font-medium ${filter===value?"border-blue-200 bg-blue-50 text-blue-700":"border-slate-200 text-slate-600 hover:bg-slate-50"}`}>{label}</button>)}</div></section>
- <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">University</th><th className="px-4 py-3">Country</th><th className="px-4 py-3">Deadline</th><th className="px-4 py-3">Time remaining</th><th className="px-4 py-3">Classification</th><th className="px-4 py-3">Application status</th></tr></thead><tbody className="divide-y divide-slate-100">{visible.map(u=>{const d=daysUntil(u.deadline);const state=urgency(u.deadline);const applicationStatus=statusByUniversity.get(u.id);return <tr key={u.id} className={state==="urgent"?"bg-red-50/40":state==="past"?"bg-slate-50":""}><td className="px-5 py-4"><Link className="font-semibold text-blue-700 hover:underline" href={`/universities/${u.id}`}>{u.name}</Link></td><td className="px-4 py-4">{u.country}</td><td className="px-4 py-4">{u.deadline||"Pending verification"}</td><td className="px-4 py-4">{d===null?<span className="text-slate-400">Pending</span>:d<0?<span className="font-medium text-slate-500">Passed {Math.abs(d)}d ago</span>:<span className={`font-medium ${d<=14?"text-red-600":d<=30?"text-amber-600":"text-emerald-600"}`}>{d===0?"Today":`${d} days`}</span>}</td><td className="px-4 py-4">{u.classification}</td><td className="px-4 py-4">{applicationStatus||<span className="text-slate-400">Not tracked</span>}</td></tr>})}</tbody></table></section>
- </div></main></div>;
+function normalize(value: string) { return value.toLowerCase().replace(/[^a-z0-9]/g, ""); }
+export default function DeadlinesPage() {
+  const rows = shortlistAssessment.map((item) => {
+    const verified = VERIFIED_REQUIREMENTS.find((entry) => normalize(entry.university) === normalize(item.university));
+    return { ...item, deadline: verified?.deadline, source: verified?.source || item.sources[0] };
+  });
+  const confirmed = rows.filter((item) => item.deadline).length;
+  return <div className="min-h-screen bg-slate-50"><Sidebar /><main className="ml-64 min-h-screen"><header className="border-b bg-white px-8 py-6"><p className="text-sm font-medium text-blue-600">Application planning</p><h1 className="mt-1 text-2xl font-semibold">Application dates</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">Only dates explicitly verified in the current research are shown as confirmed. For all other courses, open the official source and check the 2027 entry cycle before setting a personal reminder.</p></header><div className="space-y-5 p-8">
+    <section className="grid gap-4 md:grid-cols-3"><Metric label="Universities in shortlist" value={rows.length} /><Metric label="Dates verified" value={confirmed} /><Metric label="Need official date check" value={rows.length - confirmed} /></section>
+    <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[900px] text-left text-sm"><thead className="border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">University</th><th className="px-4 py-3">Country</th><th className="px-4 py-3">Degree paths</th><th className="px-4 py-3">2027 date</th><th className="px-4 py-3">Official source</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={item.id}><td className="px-5 py-4 font-semibold"><Link href={"/universities/" + item.id} className="text-blue-700 hover:underline">{item.university}</Link></td><td className="px-4 py-4">{item.country}</td><td className="max-w-[300px] px-4 py-4 text-slate-600">{item.degrees}</td><td className="px-4 py-4">{item.deadline || <span className="text-amber-700">Not confirmed in this research pass</span>}</td><td className="px-4 py-4"><a href={item.source} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">Check official page</a></td></tr>)}</tbody></table></section>
+  </div></main></div>;
 }
+function Metric({ label, value }: { label: string; value: number }) { return <div className="rounded-2xl border bg-white p-5"><p className="text-xs uppercase tracking-wide text-slate-400">{label}</p><p className="mt-2 text-3xl font-semibold">{value}</p></div>; }
