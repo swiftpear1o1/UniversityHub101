@@ -1,5 +1,5 @@
 export type University = {
-  id: string; name: string; country: string; degree: string; major: string; ib: string; hl: string; english: string; entranceTest: string; acceptance: string; tuition: string; living: string; totalCost: string; classification: string; status: string; deadline: string; qs: string; the: string; scholarship: string; academics: string; research: string; internship: string; employability: string; startingSalary: string; recruiters: string; workRights: string; recommendation: string; rationale: string; notes: string; officialIB: string; officialSource: string; officialTestSource: string; raw: string;
+  id: string; name: string; country: string; degree: string; major: string; ib: string; hl: string; english: string; entranceTest: string; acceptance: string; tuition: string; living: string; totalCost: string; classification: string; status: string; deadline: string; qs: string; the: string; scholarship: string; academics: string; research: string; internship: string; qsSubjects?: string; employability: string; startingSalary: string; recruiters: string; workRights: string; recommendation: string; rationale: string; notes: string; officialIB: string; officialSource: string; officialTestSource: string; raw: string;
 };
 
 export const universities: University[] = [
